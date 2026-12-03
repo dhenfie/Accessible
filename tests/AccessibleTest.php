@@ -4,29 +4,16 @@ namespace Tests;
 
 use BadMethodCallException;
 use Dhenfie\Accessible\Accessible;
+use OutOfBoundsException;
 use PHPUnit\Framework\TestCase;
-use ReflectionClass;
-use ReflectionMethod;
 use function Dhenfie\Accessible\accessible;
 
 class AccessibleTest extends TestCase
 {
-
     public function test_inspect()
     {
         $inspect = Accessible::inspect(new PersonStub('Taylor', 23));
         self::assertInstanceOf(Accessible::class, $inspect);
-    }
-
-    public function test_inspector()
-    {
-        $accessible = Accessible::inspect(new PersonStub('Taylor', 23));
-        $inspect = new ReflectionClass($accessible);
-        $inspectorMethod = $inspect->getMethod('inspectorMethod');
-
-        self::assertNull($inspectorMethod->invoke($accessible, 'getMessage'));
-        self::assertInstanceOf(ReflectionMethod::class, $inspectorMethod->invoke($accessible, 'getName'),);
-
     }
 
     public function test_invoke_magic_method()
@@ -36,10 +23,16 @@ class AccessibleTest extends TestCase
         self::assertEquals('Taylor Otwell Hay', Accessible::inspect($person)->getPerson(['Taylor', 'Otwell'], 'Hay'));
     }
 
-    public function test_call_public_method()
+    public function test_call_protected_method()
     {
-        $actual = Accessible::inspect(new PersonStub('taylor', 23))->getMessage('Hello');
-        self::assertEquals('The getMessage() is a public method and you can call it as normally', $actual);
+        $person = new PersonStub('Taylor', 23);
+        self::assertEquals('23', accessible($person)->getAge());
+    }
+
+    public function test_call_public_method_transparently()
+    {
+        $person = new PersonStub('taylor', 23);
+        self::assertEquals('Hello taylor', accessible($person)->getMessage('Hello'));
     }
 
     public function test_call_undefined_method()
@@ -48,20 +41,24 @@ class AccessibleTest extends TestCase
         Accessible::inspect(new PersonStub('taylor', 23))->undefined();
     }
 
-    public function test_helper(){
-        self::assertInstanceOf(Accessible::class, accessible(new class{}));
+    public function test_helper()
+    {
+        self::assertInstanceOf(Accessible::class, accessible(new class {}));
     }
 
-    public function test_helper_accessible(){
+    public function test_helper_accessible()
+    {
         self::assertEquals('Taylor', accessible(new PersonStub('Taylor', 23))->getName());
     }
 
-    public function test_get_value_property(){
+    public function test_get_value_property()
+    {
         $person = new PersonStub('Fajar Susilo', 23);
         self::assertEquals('Fajar Susilo', accessible($person)->name);
     }
-    public function test_set_value_property(){
 
+    public function test_set_value_property()
+    {
         $person = new PersonStub('Fajar Susilo', 23);
 
         self::assertEquals(23, accessible($person)->age);
@@ -69,5 +66,37 @@ class AccessibleTest extends TestCase
         accessible($person)->age = 17;
 
         self::assertEquals(17, accessible($person)->age);
+    }
+
+    public function test_public_property_is_accessed_transparently()
+    {
+        $person = new PersonStub('Fajar Susilo', 23);
+
+        self::assertEquals('Taylor', accessible($person)->nickname);
+
+        accessible($person)->nickname = 'Otwell';
+
+        self::assertEquals('Otwell', accessible($person)->nickname);
+    }
+
+    public function test_isset_property()
+    {
+        $person = new PersonStub('Fajar Susilo', 23);
+
+        self::assertTrue(isset(accessible($person)->name));
+        self::assertTrue(isset(accessible($person)->nickname));
+        self::assertFalse(isset(accessible($person)->undefined));
+    }
+
+    public function test_get_undefined_property()
+    {
+        self::expectException(OutOfBoundsException::class);
+        accessible(new PersonStub('Fajar Susilo', 23))->undefined;
+    }
+
+    public function test_set_undefined_property()
+    {
+        self::expectException(OutOfBoundsException::class);
+        accessible(new PersonStub('Fajar Susilo', 23))->undefined = 'value';
     }
 }

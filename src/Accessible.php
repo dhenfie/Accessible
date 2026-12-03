@@ -3,29 +3,29 @@
 namespace Dhenfie\Accessible;
 
 use BadMethodCallException;
-use Exception;
+use OutOfBoundsException;
 use ReflectionClass;
 use ReflectionException;
-use ReflectionMethod;
-use ReflectionProperty;
 
 class Accessible
 {
-
     /**
      * Instance of ReflectionClass
+     *
      * @var ReflectionClass
      */
     private ReflectionClass $reflectionClass;
 
     /**
      * Target Object
+     *
      * @var object
      */
     private object $instanceObject;
 
     /**
      * Create Accessible object
+     *
      * @param  object  $instanceObject
      */
     public function __construct(object $instanceObject)
@@ -35,78 +35,59 @@ class Accessible
     }
 
     /**
-     * Inspected the target object and return instance of ReflectionMethod
+     * Read a property (public, protected, or private) of the target object.
      *
-     * @param  string  $method
-     * @return ReflectionMethod|null
-     * @throws ReflectionException
-     */
-    private function inspectorMethod(string $method): ?ReflectionMethod
-    {
-        $inspector = $this->reflectionClass->getMethod($method);
-        return !$inspector->isPublic() ? $inspector : null;
-    }
-
-    /**
-     * Inspected the target object and return instance of ReflectionProperty
-     *
-     * @param  string  $property
-     * @return ReflectionProperty|null
-     * @throws ReflectionException
-     */
-    private function inspectorProperty(string $property): ?ReflectionProperty
-    {
-        $inspector = $this->reflectionClass->getProperty($property);
-        return !$inspector->isPublic() ? $inspector : null;
-    }
-
-    /**
-     * @param  string  $name
-     * @return string
-     * @throws Exception
+     * @throws OutOfBoundsException when the property does not exist
      */
     public function __get(string $name)
     {
         try {
-            $inspector = $this->inspectorProperty($name);
-            if ($inspector !== null) {
-                return $inspector->getValue($this->instanceObject);
-            } else {
-                return sprintf('the %s is a public property and can call it as normally.', $name);
-            }
+            return $this->reflectionClass
+                ->getProperty($name)
+                ->getValue($this->instanceObject);
         } catch (ReflectionException $exception) {
-            throw new Exception($exception->getMessage());
+            throw new OutOfBoundsException($exception->getMessage(), 0, $exception);
         }
     }
 
     /**
-     * @throws Exception
+     * Write a property (public, protected, or private) of the target object.
+     *
+     * @throws OutOfBoundsException when the property does not exist
      */
     public function __set(string $name, $value): void
     {
         try {
-            $inspector = $this->inspectorProperty($name);
-            $inspector?->setValue($this->instanceObject, $value);
+            $this->reflectionClass
+                ->getProperty($name)
+                ->setValue($this->instanceObject, $value);
         } catch (ReflectionException $exception) {
-            throw new Exception($exception->getMessage());
+            throw new OutOfBoundsException($exception->getMessage(), 0, $exception);
         }
     }
 
     /**
-     * Call private or protected method on target object
+     * Determine whether a property exists on the target object.
+     */
+    public function __isset(string $name): bool
+    {
+        return $this->reflectionClass->hasProperty($name);
+    }
+
+    /**
+     * Call a method (public, protected, or private) on the target object.
+     *
+     * @throws BadMethodCallException|ReflectionException when the method does not exist
      */
     public function __call(string $name, array $arguments)
     {
         try {
-            $inspector = $this->inspectorMethod($name);
-            if ($inspector !== null) {
-                return $inspector->invokeArgs($this->instanceObject, $arguments);
-            } else {
-                return sprintf('The %s() is a public method and you can call it as normally', $name);
-            }
+            $inspector = $this->reflectionClass->getMethod($name);
         } catch (ReflectionException $exception) {
-            throw new BadMethodCallException($exception->getMessage());
+            throw new BadMethodCallException($exception->getMessage(), 0, $exception);
         }
+
+        return $inspector->invokeArgs($this->instanceObject, $arguments);
     }
 
     /**
@@ -117,6 +98,6 @@ class Accessible
      */
     public static function inspect(object $object): self
     {
-        return (new self($object));
+        return new self($object);
     }
 }

@@ -4,6 +4,8 @@ namespace Tests;
 
 class PersonStub
 {
+    public string $nickname = 'Taylor';
+
     private string $name;
     private string $age;
 
